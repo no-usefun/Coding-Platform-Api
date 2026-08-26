@@ -9,17 +9,17 @@ const PORT = process.env.PORT || 5000;
 
 app.use(morgan("dev"));
 
-const globalLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 min
-  max: 60,
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-app.use(globalLimiter);
+// const globalLimiter = rateLimit({
+//   windowMs: 60 * 1000, // 1 min
+//   max: 100,
+//   standardHeaders: true,
+//   legacyHeaders: false,
+// });
+// app.use(globalLimiter);
 
 const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 20,
+  max: 100,
   standardHeaders: true,
   legacyHeaders: false,
 });
