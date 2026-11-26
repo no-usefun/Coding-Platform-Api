@@ -1,69 +1,50 @@
-# 🚀 CP Stats API
+# Competitive Programming Stats API
 
-A lightweight backend service to fetch and aggregate competitive programming statistics from platforms like **LeetCode** and **CodeChef**.
+A lightweight Node.js and Express service that retrieves and normalizes competitive-programming profile statistics from LeetCode and CodeChef. It is designed to power coding dashboards and portfolio widgets without requiring each frontend to implement platform-specific scraping or response parsing.
 
-Built using **Node.js + Express**, this API provides structured, cache-optimized data for use in personal dashboards and portfolios.
+**Live API:** https://cp-stats-api.onrender.com/  
+**Health check:** https://cp-stats-api.onrender.com/health  
+**Repository:** https://github.com/no-usefun/Coding-Platform-Api
 
----
+## Features
 
-## 🌐 Live API
+- LeetCode profile statistics: total solved, difficulty breakdown, submissions, acceptance rate, and ranking.
+- Optional LeetCode submission calendar data.
+- CodeChef profile statistics: rating, star level, problems solved, and contest count.
+- In-memory TTL caching to reduce repeated upstream requests.
+- Concurrent-request deduplication for the same cache key.
+- API rate limiting: up to 100 requests per minute per client on `/api`.
+- JSON responses with a consistent platform / username / data structure.
 
-👉 https://cp-stats-api.onrender.com/
+## Technology stack
 
----
+Node.js (ES modules), Express 5, Axios, Cheerio, express-rate-limit, Morgan, and Nodemon for development.
 
-## ✨ Features
+## API reference
 
-* 📊 LeetCode stats (solved count, difficulty breakdown, submissions, acceptance rate)
-* 🧠 CodeChef stats (rating, stars, problems solved, contests)
-* 🔥 Optional LeetCode heatmap (submission calendar)
-* ⚡ In-memory caching with TTL
-* 🔁 Deduplicated concurrent requests
-* 🛡️ Rate limiting to prevent abuse
-* 🌐 Public API (CORS enabled)
+Base URL: `https://cp-stats-api.onrender.com`
 
----
-
-## 🛠️ Tech Stack
-
-* Node.js
-* Express.js
-* Axios
-* Cheerio (scraping)
-* express-rate-limit
-* Morgan
-
----
-
-## 📡 API Endpoints
-
-### 🔹 LeetCode
+### LeetCode
 
 ```http
 GET /api/leetcode/:username
 ```
 
-**Query Params:**
+Optional query parameter: `calendar=true` includes recent submission-calendar entries.
 
-* `calendar=true` → include submission heatmap
-
-**Example:**
-
-```
-https://cp-stats-api.onrender.com/api/leetcode/Harsh636_
+```bash
+curl "https://cp-stats-api.onrender.com/api/leetcode/Harsh636_"
+curl "https://cp-stats-api.onrender.com/api/leetcode/Harsh636_?calendar=true"
 ```
 
-**Response:**
+Example response shape (values are illustrative):
 
 ```json
 {
   "platform": "leetcode",
-  "username": "Harsh636_",
+  "username": "sample-user",
   "data": {
-    "total": {
-      "solved": 85,
-      "total": 3907
-    },
+    "total": { "solved": 85, "total": 3907 },
     "difficulty": {
       "easy": { "solved": 23, "total": 938 },
       "medium": { "solved": 54, "total": 2045 },
@@ -72,32 +53,31 @@ https://cp-stats-api.onrender.com/api/leetcode/Harsh636_
     "stats": {
       "totalSubmissions": 247,
       "acceptedSubmissions": 176,
-      "acceptanceRate": "71.26"
+      "acceptanceRate": "71.26",
+      "ranking": 123456
     }
   }
 }
 ```
 
----
+When `calendar=true`, the response also includes `data.calendar.raw` and `data.calendar.parsed`. Parsed entries contain a date and submission count.
 
-### 🔹 CodeChef
+### CodeChef
 
 ```http
 GET /api/codechef/:username
 ```
 
-**Example:**
-
-```
-https://cp-stats-api.onrender.com/api/codechef/no_usefun
+```bash
+curl "https://cp-stats-api.onrender.com/api/codechef/sample-user"
 ```
 
-**Response:**
+Example response shape (values are illustrative):
 
 ```json
 {
   "platform": "codechef",
-  "username": "no_usefun",
+  "username": "sample-user",
   "data": {
     "rating": 1345,
     "stars": "1★",
@@ -107,76 +87,65 @@ https://cp-stats-api.onrender.com/api/codechef/no_usefun
 }
 ```
 
----
+### Health check
 
-## ⚡ Performance Optimizations
+`GET /health` returns `{ "status": "ok" }`.
 
-* ⏱️ Cached responses (TTL-based)
-* 🔁 Deduplicated concurrent requests
-* 🚦 Rate limiting per IP
-* 💤 Render free-tier cold start handling (health check endpoint)
+## Caching and request limits
 
----
+| Data source | Cache TTL |
+| --- | ---: |
+| LeetCode | 30 minutes |
+| CodeChef | 60 minutes |
 
-## 🚀 Getting Started
+Concurrent requests for the same uncached key share one in-flight upstream request. Routes under `/api` are limited to 100 requests per minute per client. The health endpoint is outside this limiter.
 
-### 1. Clone the repo
+## Error behavior
+
+A missing username returns HTTP 400. An upstream fetch failure returns HTTP 500 with a JSON error and the requested username. The rate limiter may return HTTP 429 when the configured limit is exceeded.
+
+## Run locally
+
+Prerequisites: Node.js and npm.
 
 ```bash
 git clone https://github.com/no-usefun/Coding-Platform-Api.git
 cd Coding-Platform-Api
-```
-
-### 2. Install dependencies
-
-```bash
 npm install
-```
-
-### 3. Run locally
-
-```bash
 npm run dev
 ```
 
-Server runs on:
+The server listens on port `5000` by default. Set `PORT` to override it. Use `npm start` to run the production entry point.
 
+### Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `5000` | HTTP server port |
+| `LEETCODE_API` | `https://alfa-leetcode-api.onrender.com` | Upstream LeetCode profile API |
+
+## Project structure
+
+```text
+src/
+├── routes/
+│   └── stats.js       # LeetCode and CodeChef routes
+├── scrapers/
+│   ├── leetcode.js    # LeetCode profile and calendar normalization
+│   └── codechef.js    # CodeChef profile parsing
+├── utils/
+│   └── cache.js       # TTL cache and request deduplication
+└── server.js          # Express app, middleware and health endpoint
 ```
-http://localhost:5000
-```
 
----
+## Limitations
 
-## 🌍 Deployment
+- LeetCode data is retrieved through an unofficial upstream API.
+- CodeChef profile data is extracted from its public profile page.
+- These integrations are not official platform APIs and may break if upstream services change.
+- Cached values can be older than the live profile until their TTL expires.
+- This service is intended for personal dashboards and portfolio projects, not as a high-availability production data provider.
 
-Currently deployed on **Render (free tier)**.
+## Author
 
-⚠️ Note:
-
-* The service may go idle after inactivity (~10–15 min)
-* First request may take a few seconds (cold start)
-
----
-
-## 📌 Notes
-
-* Uses **unofficial APIs and scraping**, so data may change if platforms update their structure
-* Intended for **portfolio and personal use**, not high-scale production systems
-
----
-
-## 🤝 Usage
-
-You are free to use this API in your own projects.
-
-If you do, consider:
-
-* giving credit ⭐
-* or linking back to this repository
-
----
-
-## 📬 Author
-
-**Harsh**
-Built as part of a personal portfolio project
+**Harsh Agarwal** · [GitHub](https://github.com/no-usefun) · [LinkedIn](https://www.linkedin.com/in/no-usefun/)
